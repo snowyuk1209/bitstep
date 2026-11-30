@@ -182,6 +182,7 @@ pre.code{background:var(--sunk);border:2px solid var(--line);border-radius:12px;
 .tip table{border-collapse:collapse;font-family:var(--f-mono);margin:6px 0 10px;font-variant-numeric:tabular-nums}
 .tip td,.tip th{border:2px solid var(--line);padding:3px 12px;text-align:center}
 .tip th{background:var(--sunk);font-weight:700}
+.big .diag{letter-spacing:0;margin:0;gap:10px}.big .diag.w8{gap:4px}.big .diag.w8 i{font-size:11px}.big .diag.w8 b{width:34px;height:42px;font-size:20px;border-radius:8px}.vcalc{display:inline-block;text-align:right}.big .vcalc{font-size:28px;letter-spacing:.06em}.big .diag i{font-size:14px}.big .diag b{width:52px;height:52px;font-size:28px;border-radius:12px}
 .diag{display:inline-grid;grid-auto-flow:column;gap:6px;margin:6px 0 10px;font-family:var(--f-mono);text-align:center}
 .diag span{display:grid;gap:2px}
 .diag i{font-style:normal;font-size:11px;color:var(--muted)}
@@ -340,6 +341,13 @@ const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1
 const yesterdayStr = () => { const d = new Date(); d.setDate(d.getDate() - 1); return todayStr(d); };
 function uniqInt(ctx, lo, hi) { for (let i = 0; i < 60; i++) { const n = R(lo, hi); if (!ctx.used.has(n)) { ctx.used.add(n); return n; } } return R(lo, hi); }
 function sumExplain(s) { const w = s.length; const parts = []; for (let i = 0; i < w; i++) if (s[i] === '1') parts.push(2 ** (w - 1 - i)); return parts.length ? parts.join(' + ') + ' = ' + parts.reduce((a, b) => a + b, 0) : '0'; }
+function diagW8(s) { return s.length >= 8 ? diag(s).replace('class="diag"', 'class="diag w8"') : diag(s); }
+function readQ(ctx, w, lo, hi, list) {
+  const n = list ? list[uniqInt(ctx, 0, list.length - 1)] : uniqInt(ctx, lo, hi), s = bin(n, w), max = 2 ** w - 1;
+  const ds = [...new Set([n + 1, n - 1, n + 2, n - 2, parseInt([...s].reverse().join(''), 2), [...s].filter(c => c === '1').length].filter(v => v !== n && v >= 0 && v <= max))];
+  while (ds.length < 3) { const v = R(0, max); if (v !== n && !ds.includes(v)) ds.push(v); }
+  return { t: 'choice', q: 'ついているランプの点数を足すと？', big: diagW8(s), opts: [String(n), ...shuffle(ds).slice(0, 3).map(String)], a: 0, ex: sumExplain(s) };
+}
 function diag(s) { const w = s.length; return '<span class="diag">' + [...s].map((c, i) => `<span><i>${2 ** (w - 1 - i)}</i><b class="${c === '1' ? 'on' : ''}">${c}</b></span>`).join('') + '</span>'; }
 
 function hlJS(src) {
@@ -398,133 +406,110 @@ function mascot(size = 76, mood = 'happy', bounce = false) {
    curriculum
    ========================================================= */
 const UNITS = [
-{ title: '2進数のきほん', desc: 'コンピュータは 0 と 1 だけで考えている', color: 'var(--u1)', lessons: [
+{ title: 'スイッチで数を数えよう', desc: 'ランプをつけたり消したりするだけ。むずかしい計算はなし', color: 'var(--u1)', lessons: [
   { id: 'u1l1', title: '0と1の世界', items: [
-    { t: 'tip', title: 'コンピュータの中はスイッチだらけ', body: '<p>電気が流れている状態を <b>1</b>、流れていない状態を <b>0</b> で表します。</p><p>この「0 か 1」を入れる小さな箱を <b>ビット (bit)</b> と呼びます。</p>' },
-    { t: 'choice', q: '情報を表すいちばん小さな単位は？', opts: ['ビット', 'バイト', 'ピクセル', 'ファイル'], a: 0, ex: 'bit は binary digit（2進数の1けた）の略です。' },
-    { t: 'choice', q: '1ビットで表せるのは何通り？', opts: ['2通り', '1通り', '10通り', '無限'], a: 0, ex: '0 か 1 の2通りです。' },
-    { t: 'tip', title: 'ビットを並べると', body: '<p>2ビットなら <code>00</code> <code>01</code> <code>10</code> <code>11</code> の4通り。</p><p>ビットが1つ増えるたびに、表せるパターンは <b>2倍</b> になります。</p>' },
-    { t: 'choice', q: '2ビットで表せるのは何通り？', opts: ['4通り', '2通り', '3通り', '8通り'], a: 0 },
-    { t: 'input', q: '3ビットでは何通り？', a: ['8', '8通り'], ph: '数字で答える', ex: '2 × 2 × 2 = 8通り' },
-    { t: 'choice', q: '2進数として正しくないのはどれ？', opts: ['1021', '1011', '0001', '1100'], a: 0, mono: true, ex: '2進数で使える数字は 0 と 1 だけです。' }
+    { t: 'tip', title: 'コンピュータの中はスイッチだらけ', body: '<p>部屋の電気のスイッチは「つく」か「消える」の2つだけですよね。</p><p>コンピュータの中にも、とても小さなスイッチが何十億個も入っています。</p><p>ついている = <b>1</b>、消えている = <b>0</b> と書きます。</p>' },
+    { t: 'choice', q: 'スイッチが「ついている」のは、0 と 1 のどっち？', opts: ['1', '0'], a: 0, two: true, ex: 'ついている = 1、消えている = 0 です。' },
+    { t: 'choice', q: '「消えている」のは？', opts: ['0', '1'], a: 0, two: true, ex: '消えている = 0 です。' },
+    { t: 'tip', title: '0 か 1 を入れる箱 = ビット', body: '<p>0 か 1 のどちらかが入る小さな箱を <b>ビット</b> と呼びます。</p><p>このアプリでは、ビットを <b>ランプ</b> で表します。タップするとつきます。</p>' },
+    { t: 'bits', q: 'ランプをタップしてつけてみよう', n: 1, target: 1, showSum: false, ex: 'ついたランプは 1。これが1ビットです。' },
+    { t: 'choice', q: 'ランプ1つ（1ビット）で表せるのは何通り？', opts: ['2通り', '1通り', '10通り', 'いくらでも'], a: 0, ex: '「つく」か「消える」の2通りです。' }
   ]},
-  { id: 'u1l2', title: '位の重み', items: [
-    { t: 'tip', title: '10進数の位を思い出そう', body: '<p><code>352</code> = 3×100 + 5×10 + 2×1</p><p>右から 1, 10, 100… と <b>10倍</b> ずつ重くなります。</p>' },
-    { t: 'tip', title: '2進数は2倍ずつ', body: '<p>右から <b>1, 2, 4, 8…</b> と2倍ずつ。1 が立っている位の重みを足すと10進数になります。</p>' + diag('0101') + '<p><code>0101</code> = 4 + 1 = <b>5</b></p>' },
-    { t: 'choice', q: '2進数の右から3番目の位の重みは？', opts: ['4', '3', '100', '8'], a: 0 },
-    { t: 'bits', q: 'ランプをつけて 5 を作ろう', n: 4, target: 5, showSum: true },
-    { t: 'bits', q: 'ランプをつけて 10 を作ろう', n: 4, target: 10, showSum: true },
-    { t: 'choice', q: '4ビットで表せるいちばん大きな数は？', opts: ['15', '16', '8', '4'], a: 0, ex: '1111 = 8 + 4 + 2 + 1 = 15' }
+  { id: 'u1l2', title: 'ランプを2つ並べると', items: [
+    { t: 'tip', title: '組み合わせが増える', body: '<p>ランプを2つ並べると、つけ方は4通りになります。</p><p><code>00</code> 両方消える<br><code>01</code> 右だけつく<br><code>10</code> 左だけつく<br><code>11</code> 両方つく</p>' },
+    { t: 'choice', q: 'ランプ2つのつけ方は何通り？', opts: ['4通り', '2通り', '3通り', '8通り'], a: 0, ex: '00・01・10・11 の4通りです。' },
+    { t: 'tip', title: 'ランプには点数がある', body: '<p>この4通りに、数を割り当ててみましょう。</p><p>右のランプは <b>1点</b>、左のランプは <b>2点</b>。ついているランプの点数を足します。</p>' + diag('11') + '<p>両方つくと 2 + 1 = <b>3</b></p><p>ランプの上の小さい数字が点数です。画面の下に出る「<b>10進数</b>」は、ふだん使っている数のことです。</p>' },
+    { t: 'bits', q: 'ランプをつけて 1 を作ろう', n: 2, target: 1, showSum: true, ex: '右のランプ（1点）だけつけます。' },
+    { t: 'bits', q: 'ランプをつけて 2 を作ろう', n: 2, target: 2, showSum: true, ex: '左のランプ（2点）だけつけます。' },
+    { t: 'bits', q: 'ランプをつけて 3 を作ろう', n: 2, target: 3, showSum: true, ex: '2 + 1 = 3。両方つけます。' },
+    { t: 'choice', q: '両方とも消えているときは、ふだんの数でいくつ？', opts: ['0', '1', '2', '3'], a: 0, ex: 'ついているランプがないので 0 点です。' }
   ]},
-  { id: 'u1l3', title: '2進数→10進数', items: [
-    { t: 'tip', title: 'おさらい', body: '<p>1 が立っている位の重みを足すだけ。</p>' + diag('1011') + '<p><code>1011</code> = 8 + 2 + 1 = <b>11</b></p>' },
-    ctx => { const n = uniqInt(ctx, 1, 15), s = bin(n, 4); return { t: 'input', q: '10進数に直そう', big: s, a: [String(n)], ph: '10進数', ex: sumExplain(s) }; },
-    ctx => { const n = uniqInt(ctx, 1, 15), s = bin(n, 4); return { t: 'input', q: '10進数に直そう', big: s, a: [String(n)], ph: '10進数', ex: sumExplain(s) }; },
-    ctx => { const n = uniqInt(ctx, 17, 31), s = bin(n, 5); const rev = parseInt([...s].reverse().join(''), 2);
-      const ds = [...new Set([rev, n + 1, n - 2, n + 4, n - 8].filter(v => v !== n && v > 0))].slice(0, 3);
-      return { t: 'choice', q: '5ビットになっても同じ！ 10進数では？', big: s, opts: [String(n), ...ds.map(String)], a: 0, ex: sumExplain(s) }; },
-    ctx => { const n = uniqInt(ctx, 1, 15); return { t: 'bits', q: `ランプをつけて ${n} を作ろう（合計は出ないよ）`, n: 4, target: n, showSum: false }; }
+  { id: 'u1l3', title: '3つ目のランプ', items: [
+    { t: 'tip', title: '左に行くほど2倍', body: '<p>3つ目のランプは、さらに左に置きます。点数は <b>4点</b>。</p>' + diag('100') + '<p>右から <b>1 → 2 → 4</b>。左に1つ進むたびに <b>2倍</b> になります。</p>' },
+    { t: 'choice', q: '4つ目のランプを左に足すと、何点？', opts: ['8点', '5点', '6点', '16点'], a: 0, ex: '4 の2倍で 8点です。' },
+    { t: 'bits', q: 'ランプをつけて 4 を作ろう', n: 3, target: 4, showSum: true, ex: 'いちばん左（4点）だけつけます。' },
+    { t: 'bits', q: 'ランプをつけて 5 を作ろう', n: 3, target: 5, showSum: true, ex: '4 + 1 = 5' },
+    { t: 'bits', q: 'ランプをつけて 6 を作ろう', n: 3, target: 6, showSum: true, ex: '4 + 2 = 6' },
+    { t: 'bits', q: 'ランプをつけて 7 を作ろう', n: 3, target: 7, showSum: true, ex: '4 + 2 + 1 = 7。3つ全部つけた 7 が、ランプ3つで作れるいちばん大きい数です。' },
+    { t: 'choice', q: 'ランプ3つのつけ方は、全部で何通り？', opts: ['8通り', '6通り', '3通り', '9通り'], a: 0, ex: '0 から 7 までの 8通り。ランプが1つ増えるごとに、通り数も2倍になります。' }
   ]},
-  { id: 'u1l4', title: '10進数→2進数', items: [
-    { t: 'tip', title: '大きい重みから引いていく', body: '<p>13 を2進数にしてみよう。</p><p>8 を使う → 残り 5<br>4 を使う → 残り 1<br>2 は使わない<br>1 を使う → 残り 0</p>' + diag('1101') + '<p>答えは <b>1101</b></p>' },
-    ctx => { const n = uniqInt(ctx, 2, 15); return { t: 'bits', q: `${n} を2進数で作ろう`, n: 4, target: n, showSum: false }; },
-    ctx => { const n = uniqInt(ctx, 16, 31); return { t: 'bits', q: `${n} を2進数で作ろう`, n: 5, target: n, showSum: false }; },
-    ctx => { const n = uniqInt(ctx, 2, 15); return { t: 'input', q: '2進数に直そう（4けた）', big: `${n}<sub>（10進数）</sub>`, a: [bin(n, 4), n.toString(2)], ph: '例: 0110', ex: `${n} = ${sumExplain(bin(n, 4)).split(' = ')[0]} → ${bin(n, 4)}` }; },
-    { t: 'input', q: '2進数で 1 を足すと？', big: '0111 + 1', a: ['1000'], ph: '4けたの2進数', ex: '1 + 1 = 10（くり上がり）が続いて <b>1000</b>。10進数なら 7 + 1 = 8 です。' }
+  { id: 'u1l4', title: 'ランプを読んでみよう', items: [
+    { t: 'tip', title: 'これが2進数', body: '<p>ランプのつき方を 0 と 1 で書いたものを <b>2進数</b> と呼びます。</p>' + diag('101') + '<p><code>101</code> は 4点 と 1点 がついているので 4 + 1 = <b>5</b></p><p>上の小さい数字（点数）を見ながら読めば大丈夫。</p><p>答えの 5 のような、ふだん使っている数のことを <b>10進数</b> と呼びます。</p>' },
+    ctx => readQ(ctx, 3, 1, 7),
+    ctx => readQ(ctx, 3, 1, 7),
+    ctx => readQ(ctx, 3, 1, 7),
+    { t: 'tip', title: 'ランプ4つでも同じ', body: '<p>いちばん左に <b>8点</b> のランプが増えるだけです。</p>' + diag('1010') + '<p>8 + 2 = <b>10</b></p>' },
+    ctx => readQ(ctx, 4, 8, 15),
+    ctx => readQ(ctx, 4, 1, 15),
+    ctx => readQ(ctx, 4, 8, 15)
+  ]},
+  { id: 'u1l5', title: '数を作ってみよう', items: [
+    { t: 'tip', title: '大きい点数から使う', body: '<p>11 を作ってみよう。</p><p>8点をつける → あと 3<br>4点は大きすぎるのでつけない<br>2点をつける → あと 1<br>1点をつける → あと 0</p>' + diag('1011') + '<p>答えは <b>1011</b>。この点数のことを、正式には「<b>位の重み</b>」と呼びます。</p>' },
+    ctx => { const n = uniqInt(ctx, 8, 15); return { t: 'bits', q: `ランプをつけて ${n} を作ろう`, n: 4, target: n, showSum: true, ex: sumExplain(bin(n, 4)) }; },
+    ctx => { const n = uniqInt(ctx, 1, 15); return { t: 'bits', q: `ランプをつけて ${n} を作ろう`, n: 4, target: n, showSum: true, ex: sumExplain(bin(n, 4)) }; },
+    ctx => { const n = uniqInt(ctx, 1, 15); return { t: 'bits', q: `${n} を作ろう（今度は合計が出ないよ）`, n: 4, target: n, showSum: false, ex: sumExplain(bin(n, 4)) }; },
+    { t: 'choice', q: 'ランプ4つで作れるいちばん大きな数は？', opts: ['15', '16', '8', '4'], a: 0, ex: '全部つけて 8 + 4 + 2 + 1 = 15。0 も入れると16通りです。' },
+    { t: 'choice', q: '13 を作るのに、つけるランプは？', opts: ['8・4・1', '8・4・2', '8・2・1', '4・2・1'], a: 0, ex: '8 をつけて あと5、4 をつけて あと1、1 をつけて 0。' },
+    ctx => { const n = uniqInt(ctx, 1, 15); return { t: 'bits', q: `${n} を作ろう（合計は出ないよ）`, n: 4, target: n, showSum: false, ex: sumExplain(bin(n, 4)) }; }
   ]}
 ]},
-{ title: 'ビットとバイト', desc: '8つ集まると「バイト」になる', color: 'var(--u2)', lessons: [
+{ title: 'ビットとバイト', desc: 'ランプ8個で1セット。色や文字も数で表せる', color: 'var(--u2)', lessons: [
   { id: 'u2l1', title: 'バイトと容量', items: [
-    { t: 'tip', title: '8ビット = 1バイト', body: '<p>ビットを <b>8つ</b> まとめたものを <b>1バイト (byte)</b> と呼びます。ファイルの大きさは主にバイトで数えます。</p>' + diag('11001000') },
-    { t: 'input', q: '1バイトで表せるのは何通り？', a: ['256', '256通り'], ph: '数字で答える', ex: '2 を8回かけると 256 です。' },
-    { t: 'bits', q: '8ビットで 200 を作ろう', n: 8, target: 200, showSum: true },
-    { t: 'choice', q: '1バイトで表せる最大の数は？', opts: ['255', '256', '100', '128'], a: 0, ex: '0 から数えるので 0〜255 の256通り。' },
-    { t: 'choice', q: '1KB（キロバイト）はおよそ何バイト？', opts: ['約1000バイト', '約100バイト', '8バイト', '約100万バイト'], a: 0, ex: '1000 とする場合と 1024 (2の10乗) とする場合があります。' }
+    { t: 'tip', title: 'ランプ8個 = 1バイト', body: '<p>ビット（ランプ）を <b>8個</b> まとめたものを <b>1バイト</b> と呼びます。ファイルの大きさは主にバイトで数えます。</p>' + diag('11001000') },
+    { t: 'choice', q: '1バイトは、ランプ（ビット）何個分？', opts: ['8個', '2個', '10個', '100個'], a: 0, ex: '8ビット = 1バイトです。' },
+    { t: 'tip', title: '8個の点数', body: '<p>点数はユニット1と同じく、左に行くほど2倍。</p><p>右から <b>1, 2, 4, 8, 16, 32, 64, 128</b></p>' + diag('11111111') + '<p>全部つけると <b>255</b> です。</p>' },
+    { t: 'bits', q: '8個のランプを全部つけてみよう', n: 8, target: 255, showSum: true, ex: '128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255' },
+    { t: 'choice', q: '1バイトで表せるいちばん大きな数は？', opts: ['255', '256', '100', '128'], a: 0, ex: '全部つけて 255。全部消えた 0 も入れると、256通りです。' },
+    { t: 'choice', q: '1KB（キロバイト）はおよそ何バイト？', opts: ['約1000バイト', '約100バイト', '8バイト', '約100万バイト'], a: 0, ex: 'キロは「1000」という意味。1024 とする場合もあります。' },
+    { t: 'choice', q: '1MB（メガバイト）はおよそ何KB？', opts: ['約1000KB', '約10KB', '約100KB', '8KB'], a: 0, ex: 'メガは「100万」。1000バイト × 1000 で約1000KBです。' }
   ]},
   { id: 'u2l2', title: '16進数', items: [
-    { t: 'tip', title: '0〜9 と A〜F', body: '<p>16進数は 16種類の文字を使います。</p><table><tr><th>16進</th><td>9</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td></tr><tr><th>10進</th><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td></tr></table><p>4ビット（0〜15）がちょうど <b>16進数1けた</b> になるので、2進数を短く書くのに便利です。</p>' },
-    { t: 'choice', q: '16進数の F は10進数でいくつ？', opts: ['15', '16', '6', '10'], a: 0 },
-    { t: 'choice', q: '2進数 1010 を16進数で書くと？', big: '1010', opts: ['A', '10', 'B', '5'], a: 0, ex: '1010 = 8 + 2 = 10 → 16進数では A' },
-    { t: 'tip', title: 'Webの色も16進数', body: '<p><code>#FF0000</code> は 赤=FF(255)・緑=00・青=00 で「赤」。2けたずつ 赤・緑・青 の強さを表します。</p>' },
-    { t: 'choice', q: '#00FF00 は何色？', opts: ['緑', '赤', '青', '黒'], a: 0 },
-    { t: 'choice', q: '2進数 1111 1111 を16進数で書くと？', big: '1111 1111', opts: ['FF', '11', 'F', '255'], a: 0, mono: true, ex: '4ビットずつ区切ると 1111 = F が2つ → FF（10進数では 255）' }
+    { t: 'tip', title: '10 以上を1文字で書く', body: '<p>ふだん使っている数（10進数）は、0〜9 の <b>10種類</b> の文字で書きます。</p><p>16進数は、足りない分を <b>A〜F</b> で補って <b>16種類</b> にしたものです。</p><table><tr><th>16進</th><td>9</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F</td></tr><tr><th>ふだんの数</th><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td><td>15</td></tr></table>' },
+    { t: 'choice', q: '16進数の A は、ふだんの数でいくつ？', opts: ['10', '1', '11', '16'], a: 0, ex: '9 の次が A。だから A = 10 です。' },
+    { t: 'choice', q: 'では B は？', opts: ['11', '10', '12', '2'], a: 0, ex: 'A(10) の次なので 11。' },
+    { t: 'choice', q: 'いちばん大きい F は？', opts: ['15', '16', '6', '10'], a: 0, ex: 'A(10) B(11) C(12) D(13) E(14) F(15) と1つずつ増えます。' },
+    { t: 'tip', title: 'Webの色も16進数', body: '<p>Webページの色は <code>#FF0000</code> のように書きます。</p><p>2けたずつ <b>赤・緑・青</b> の強さ。<code>FF</code> がいちばん強く、<code>00</code> はゼロです。</p><p><code>#FF0000</code> → 赤だけ FF → <b>赤</b></p>' },
+    { t: 'choice', q: '#00FF00 は何色？', opts: ['緑', '赤', '青', '黒'], a: 0, ex: 'まん中の2けた（緑）だけが FF です。' },
+    { t: 'choice', q: '#0000FF は何色？', opts: ['青', '赤', '緑', '白'], a: 0, ex: '最後の2けた（青）だけが FF です。' },
+    { t: 'choice', q: '16進数の C は、ふだんの数でいくつ？', opts: ['12', '13', '11', '3'], a: 0, ex: 'A(10) B(11) C(12)。' },
+    { t: 'choice', q: '#FFFFFF は何色？', opts: ['白', '黒', '赤', '灰色'], a: 0, ex: '赤・緑・青を全部いちばん強く混ぜると白になります。#000000 は全部ゼロで黒。' }
   ]},
   { id: 'u2l3', title: '文字も数字', items: [
-    { t: 'tip', title: '文字には番号がある', body: '<p>コンピュータは文字も <b>番号（文字コード）</b> で覚えています。ASCII という決まりでは</p><table><tr><th>文字</th><td>A</td><td>B</td><td>C</td><td>a</td><td>b</td></tr><tr><th>番号</th><td>65</td><td>66</td><td>67</td><td>97</td><td>98</td></tr></table>' },
-    { t: 'choice', q: "'D' の文字コードは？", opts: ['68', '67', '69', '4'], a: 0, ex: 'A=65 から順番に 1 ずつ増えます。' },
-    { t: 'input', q: "'a' は 97。では 'c' は？", a: ['99'], ph: '数字' },
-    { t: 'choice', q: '文字コード 72・105 が表す文字は？（H=72）', opts: ['Hi', 'HI', 'hi', 'Ok'], a: 0, ex: '小文字 i は 105、大文字 I は 73 です。' },
-    { t: 'choice', q: '日本語や絵文字を扱える文字コードは？', opts: ['UTF-8', 'ASCII', '2進数', 'CSS'], a: 0, ex: 'ASCII は英数字だけ。UTF-8 は世界中の文字を扱えます。' }
+    { t: 'tip', title: '文字には番号がある', body: '<p>コンピュータは文字も <b>番号（文字コード）</b> で覚えています。ASCII という決まりでは</p><table><tr><th>文字</th><td>A</td><td>B</td><td>C</td><td>a</td><td>b</td></tr><tr><th>番号</th><td>65</td><td>66</td><td>67</td><td>97</td><td>98</td></tr></table><p>アルファベット順に、番号が1つずつ増えます。</p>' },
+    { t: 'choice', q: "'D' の番号は？", opts: ['68', '67', '69', '4'], a: 0, ex: 'A=65、B=66、C=67 なので D=68。' },
+    { t: 'choice', q: "'a' は 97。では 'c' は？", opts: ['99', '98', '67', '100'], a: 0, ex: 'a=97、b=98、c=99。' },
+    { t: 'choice', q: '日本語や絵文字も扱える文字コードは？', opts: ['UTF-8', 'ASCII', '2進数', 'CSS'], a: 0, ex: 'ASCII は英数字だけ。UTF-8 は世界中の文字を扱えます。' },
+    { t: 'choice', q: '大文字 A(65) と小文字 a(97)、番号の差は？', opts: ['32', '1', '26', '97'], a: 0, ex: '97 − 65 = 32。大文字と小文字は、ちょうど 32 ずつ離れています。' }
   ]}
 ]},
-{ title: '論理演算', desc: 'AND・OR・NOT で「判断」をつくる', color: 'var(--u3)', lessons: [
+{ title: '論理演算', desc: '「どちらも」「どちらか」で判断をつくる', color: 'var(--u3)', lessons: [
   { id: 'u3l1', title: 'AND と OR', items: [
-    { t: 'tip', title: '2つの入力から1つの答え', body: '<p><b>AND</b>：両方 1 のときだけ 1<br><b>OR</b>：どちらか 1 なら 1</p><table><tr><th>A</th><th>B</th><th>AND</th><th>OR</th></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td></tr></table>' },
-    { t: 'choice', q: '1 AND 0 = ?', opts: ['0', '1'], a: 0, two: true },
-    { t: 'choice', q: '1 OR 0 = ?', opts: ['1', '0'], a: 0, two: true },
-    { t: 'choice', q: '0 OR 0 = ?', opts: ['0', '1'], a: 0, two: true },
-    { t: 'choice', q: '「晴れ AND 宿題が終わった」なら遊びに行ける。晴れだけど宿題はまだ。行ける？', opts: ['行けない', '行ける'], a: 0, ex: 'AND は両方そろわないとダメ。' },
-    { t: 'choice', q: '「現金 OR カード」で払える。カードだけ持っている。払える？', opts: ['払える', '払えない'], a: 0, ex: 'OR はどちらか片方でOK。' }
+    { t: 'tip', title: 'AND は「どちらも」', body: '<p>「晴れ <b>AND</b> 宿題が終わった」なら遊びに行ける。</p><p>AND は、<b>両方そろったときだけ</b> OK です。</p>' },
+    { t: 'choice', q: '晴れだけど、宿題はまだ。遊びに行ける？', opts: ['行けない', '行ける'], a: 0, two: true, ex: 'AND は両方そろわないとダメ。' },
+    { t: 'tip', title: 'OR は「どちらか」', body: '<p>「現金 <b>OR</b> カード」で払える。</p><p>OR は、<b>どちらか1つでも</b> あれば OK です。</p>' },
+    { t: 'choice', q: 'カードだけ持っている。払える？', opts: ['払える', '払えない'], a: 0, two: true, ex: 'OR はどちらか片方でOK。' },
+    { t: 'tip', title: '0 と 1 で書くと', body: '<p>OK = <b>1</b>、ダメ = <b>0</b> として表にします。</p><table><tr><th>A</th><th>B</th><th>AND</th><th>OR</th></tr><tr><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td></tr></table>' },
+    { t: 'choice', q: '1 AND 0 = ?（AND は両方 1 のときだけ 1）', opts: ['0', '1'], a: 0, two: true, ex: '片方が 0 なので 0。' },
+    { t: 'choice', q: '1 OR 0 = ?（OR はどちらか 1 なら 1）', opts: ['1', '0'], a: 0, two: true, ex: '片方が 1 なので 1。' },
+    { t: 'choice', q: '1 AND 1 = ?', opts: ['1', '0'], a: 0, two: true, ex: '両方 1 なので 1。' },
+    { t: 'choice', q: '0 OR 0 = ?', opts: ['0', '1'], a: 0, two: true, ex: 'どちらも 0 なので 0。' }
   ]},
   { id: 'u3l2', title: 'NOT と XOR', items: [
-    { t: 'tip', title: 'ひっくり返す・ちがいを見る', body: '<p><b>NOT</b>：0 と 1 を反転（NOT 1 = 0）<br><b>XOR</b>：2つが <b>ちがう</b> ときだけ 1</p><table><tr><th>A</th><th>B</th><th>XOR</th></tr><tr><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>1</td></tr><tr><td>1</td><td>1</td><td>0</td></tr></table>' },
+    { t: 'tip', title: 'NOT は「反対」', body: '<p><b>NOT</b> は 0 と 1 をひっくり返します。</p><p>NOT 1 = 0　　NOT 0 = 1</p><p>ランプのスイッチを押して、つける ⇔ 消す を切りかえるイメージです。</p>' },
     { t: 'choice', q: 'NOT 1 = ?', opts: ['0', '1'], a: 0, two: true },
-    { t: 'choice', q: '1 XOR 1 = ?', opts: ['0', '1'], a: 0, two: true },
-    { t: 'choice', q: 'NOT (1 AND 0) = ?', opts: ['1', '0'], a: 0, two: true, ex: 'かっこの中 1 AND 0 = 0、NOT 0 = 1' },
-    { t: 'choice', q: '(1 OR 0) AND 0 = ?', opts: ['0', '1'], a: 0, two: true, ex: '(1 OR 0) = 1、1 AND 0 = 0' }
+    { t: 'choice', q: 'NOT 0 = ?', opts: ['1', '0'], a: 0, two: true },
+    { t: 'tip', title: 'XOR は「ちがうとき」', body: '<p><b>XOR</b> は、2つが <b>ちがう</b> ときだけ 1。同じなら 0 です。</p><p>0 XOR 1 = 1（ちがう）<br>1 XOR 1 = 0（同じ）</p>' },
+    { t: 'choice', q: '1 XOR 1 = ?', opts: ['0', '1'], a: 0, two: true, ex: '同じなので 0。' },
+    { t: 'choice', q: '0 XOR 1 = ?', opts: ['1', '0'], a: 0, two: true, ex: 'ちがうので 1。' },
+    { t: 'choice', q: '1 XOR 0 = ?', opts: ['1', '0'], a: 0, two: true, ex: 'ちがうので 1。' }
   ]},
-  { id: 'u3l3', title: 'ビットごとの計算', items: [
-    { t: 'tip', title: 'けたごとに計算する', body: '<p>同じ位どうしで AND / OR / XOR をします。</p><pre class="code">  1100\nAND 1010\n  ----\n  1000</pre>' },
-    { t: 'input', q: 'けたごとに AND しよう', big: '1110 AND 0111', a: ['0110', '110'], ph: '4けたの2進数', ex: '両方 1 なのは真ん中の2けただけ → 0110' },
-    { t: 'input', q: 'けたごとに XOR しよう', big: '1010 XOR 1111', a: ['0101', '101'], ph: '4けたの2進数', ex: '1111 と XOR すると全部ひっくり返る → 0101' },
-    ctx => { const a = R(1, 15), b = R(1, 15), op = Math.random() < .5 ? 'AND' : 'OR'; const r = op === 'AND' ? a & b : a | b;
-      return { t: 'input', q: `けたごとに ${op} しよう`, big: `${bin(a, 4)} ${op} ${bin(b, 4)}`, a: [bin(r, 4), r.toString(2)], ph: '4けたの2進数' }; },
-    { t: 'choice', q: 'ある数を2進数にして AND 0001 したら 1 になった。その数は？', opts: ['奇数', '偶数'], a: 0, ex: 'いちばん右のビットが 1 の数は奇数です。' }
-  ]}
-]},
-{ id: 'net', title: 'IPアドレスとサブネット', desc: 'ネットの住所も 2進数と AND でできている', color: 'var(--u8)', lessons: [
-  { id: 'n1', title: 'IPアドレスってなに？', items: [
-    { t: 'tip', title: 'ネットの住所', body: '<p>インターネットにつながる機器には、それぞれ <b>IPアドレス</b> という住所がついています。データはこの住所をたよりに届きます。</p><p>よく使われる <b>IPv4</b> は、0〜255 の数字を <b>4つ</b>、点で区切って書きます。</p><pre class="code">192.168.1.10</pre>' },
-    { t: 'choice', q: 'IPアドレスの役割は？', opts: ['ネット上の住所', 'パスワード', '電話番号', '画面の明るさ'], a: 0 },
-    { t: 'choice', q: 'IPv4 アドレスとして正しいのはどれ？', opts: ['192.168.1.10', '192.168.1.256', '192.168.1', '10.0.0.0.1'], a: 0, mono: true, ex: '数字は4つ、どれも 0〜255。256 は1バイト（8ビット）に入りません。' },
-    { t: 'tip', title: '0〜255 に見覚えは？', body: '<p>Unit 2 で学んだ <b>1バイト = 8ビット = 0〜255</b> です。</p><p>IPv4 は 1バイトの数を4つ並べたもの。区切りの1つ1つを <b>オクテット</b>（8つ組）と呼びます。</p>' },
-    { t: 'input', q: 'IPv4 アドレス全体は何ビット？', a: ['32', '32ビット'], ph: '数字で答える', ex: '8ビット × 4 = 32ビット' },
-    { t: 'choice', q: 'IPv4 で作れるアドレスはおよそいくつ？', opts: ['約43億', '約1000', '約100万', '無限'], a: 0, ex: '2 の32乗 = 4,294,967,296。足りなくなってきたので、128ビットの IPv6 も使われています。' }
-  ]},
-  { id: 'n2', title: 'IPアドレスを2進数で', items: [
-    { t: 'tip', title: 'オクテットを8ビットに', body: '<p>コンピュータの中では、IPアドレスも 2進数です。</p>' + diag('11000000') + '<p><code>192</code> = 128 + 64 → <b>11000000</b></p><p><code>192.168.1.10</code> を全部2進数にすると</p><pre class="code">11000000.10101000.\n00000001.00001010</pre>' },
-    { t: 'bits', q: '8ビットで 168 を作ろう', n: 8, target: 168, showSum: true },
-    ctx => { const L = [10, 172, 1, 255, 128, 64, 224, 240, 248, 252, 100, 16]; const n = L[uniqInt(ctx, 0, L.length - 1)];
-      return { t: 'input', q: 'このオクテットを8ビットの2進数にしよう', big: `${n}`, a: [bin(n, 8), n.toString(2)], ph: '8けたの2進数', ex: `${n} = ${sumExplain(bin(n, 8)).split(' = ')[0]} → ${bin(n, 8)}` }; },
-    ctx => { const n = uniqInt(ctx, 129, 254), s = bin(n, 8); const ds = [...new Set([n - 1, n + 1, n - 16, n + 32, 255 - n].filter(v => v !== n && v >= 0 && v <= 255))].slice(0, 3);
-      return { t: 'choice', q: 'IPアドレスの一部です。10進数では？', big: s, opts: [String(n), ...ds.map(String)], a: 0, ex: sumExplain(s) }; },
-    { t: 'bits', q: '8ビットで 10 を作ろう（合計は出ないよ）', n: 8, target: 10, showSum: false }
-  ]},
-  { id: 'n3', title: 'ネットワーク部とホスト部', items: [
-    { t: 'tip', title: '「町」と「番地」', body: '<p>IPアドレスは2つに分かれます。</p><p><b>ネットワーク部</b>：どのネットワーク（町）か<br><b>ホスト部</b>：その中のどの機器（番地）か</p><pre class="code">192.168.1.10/24</pre><p><code>/24</code> は「前から <b>24ビット</b> がネットワーク部」という意味。24ビット = 3オクテットなので、<span class="hl">192.168.1</span> が町、<span class="hl">10</span> が番地です。</p>' },
-    { t: 'choice', q: '192.168.1.10/24 のネットワーク部は？', opts: ['192.168.1', '192.168', '10', '192.168.1.10'], a: 0, mono: true },
-    { t: 'choice', q: '/24 のとき、ホスト部は何ビット？', opts: ['8ビット', '24ビット', '16ビット', '32ビット'], a: 0, ex: '全体 32ビット − ネットワーク部 24ビット = 8ビット' },
-    { t: 'tip', title: '同じ町なら直接話せる', body: '<p>ネットワーク部が同じ機器どうしは、同じネットワークの仲間。ルーターを通さずに直接やりとりできます。</p><p>ネットワーク部がちがう相手には、<b>ルーター</b> が中継して届けます。</p>' },
-    { t: 'choice', q: '192.168.1.10/24 と同じネットワークにいるのは？', opts: ['192.168.1.200', '192.168.2.10', '10.168.1.10', '192.169.1.10'], a: 0, mono: true, ex: '前の3つ（192.168.1）が同じなら同じネットワーク。' },
-    { t: 'input', q: '172.16.5.4/16 のホスト部は何ビット？', a: ['16', '16ビット'], ph: '数字で答える', ex: '32 − 16 = 16ビット。ネットワーク部は 172.16 です。' }
-  ]},
-  { id: 'n4', title: 'サブネットマスク', items: [
-    { t: 'tip', title: '1 と 0 の「型紙」', body: '<p><b>サブネットマスク</b> は、ネットワーク部を 1、ホスト部を 0 にした32ビットの数です。</p><p>/24 のマスク（1 が24個、0 が8個）</p><pre class="code">11111111.11111111.\n11111111.00000000\n= 255.255.255.0</pre>' },
-    { t: 'choice', q: '/24 のサブネットマスクは？', opts: ['255.255.255.0', '255.255.0.0', '255.255.255.255', '0.0.0.255'], a: 0, mono: true },
-    { t: 'choice', q: '/16 のサブネットマスクは？', opts: ['255.255.0.0', '255.255.255.0', '255.0.0.0', '16.16.16.16'], a: 0, mono: true, ex: '1 が16個 = 255 が2つ' },
-    { t: 'bits', q: '/26 のマスクの4つ目のオクテットを作ろう（24ビットの後に 1 が2個）', n: 8, target: 192, showSum: true, ex: '11000000 = 128 + 64 = 192。/26 のマスクは 255.255.255.192' },
-    { t: 'tip', title: 'AND の出番', body: '<p>IPアドレスとマスクをけたごとに <b>AND</b> すると、ホスト部が 0 になって <b>ネットワークアドレス</b> が残ります。</p><p>192.168.1.150/26 の場合、前の3つはマスクが 255（全部 1）なのでそのまま。4つ目だけ計算します。</p><pre class="code">    150  10010110\nAND 192  11000000\n  = 128  10000000</pre><p>ネットワークアドレスは <b>192.168.1.128</b></p>' },
-    ctx => { const x = uniqInt(ctx, 1, 254), net = x & 192;
-      return { t: 'input', q: 'ネットワークアドレスの4つ目のオクテットは？', big: `192.168.1.${x}<sub> /26</sub>`, a: [String(net)], ph: '10進数', ex: `${bin(x, 8)} AND 11000000 = ${bin(net, 8)} → <b>${net}</b>` }; },
-    { t: 'choice', q: 'マスク 255.255.255.128 は / いくつ？', opts: ['/25', '/24', '/26', '/128'], a: 0, mono: true, ex: '128 = 10000000 なので 1 は 24 + 1 = 25個' }
-  ]},
-  { id: 'n5', title: 'つなげられる台数', items: [
-    { t: 'tip', title: 'ホスト部で台数が決まる', body: '<p>ホスト部が n ビットなら、番地は 2<sup>n</sup> 通り。</p><p>ただし2つは機器に使えません。</p><p>ホスト部が <b>全部 0</b>：ネットワークアドレス（町の名前）<br>ホスト部が <b>全部 1</b>：ブロードキャストアドレス（町の全員あて）</p><p>使える台数 = <b>2<sup>n</sup> − 2</b></p>' },
-    { t: 'input', q: '/24 のネットワークに機器は何台つなげる？', a: ['254', '254台'], ph: '数字で答える', ex: 'ホスト部 8ビット → 256 − 2 = 254台' },
-    { t: 'choice', q: '192.168.1.0/24 のブロードキャストアドレスは？', opts: ['192.168.1.255', '192.168.1.0', '192.168.1.254', '255.255.255.255'], a: 0, mono: true, ex: 'ホスト部を全部 1（11111111 = 255）にしたもの。' },
-    ctx => { const n = uniqInt(ctx, 25, 30), h = 32 - n;
-      return { t: 'input', q: `/${n} のネットワークに機器は何台つなげる？`, a: [String(2 ** h - 2)], ph: '数字で答える', ex: `ホスト部 ${h}ビット → 2<sup>${h}</sup> − 2 = ${2 ** h - 2}台` }; },
-    { t: 'choice', q: '30台つなぎたい。いちばん小さく区切れるのは？', opts: ['/27', '/28', '/24', '/30'], a: 0, mono: true, ex: '/27 はホスト部 5ビット → 32 − 2 = 30台でぴったり。/28 は 14台しかつなげません。' }
+  { id: 'u3l3', title: 'ランプどうしで計算', items: [
+    { t: 'tip', title: '縦にそろえて1つずつ', body: '<p>ランプの列どうしも、<b>同じ位置どうし</b> で AND できます。</p><pre class="code">    110\nAND 011\n    ---\n    010</pre><p>両方 1 なのは真ん中だけ → <b>010</b></p>' },
+    { t: 'choice', q: '縦にそろえて AND すると？', big: '<span style="display:inline-block;text-align:right">101<br>AND 100</span>', opts: ['100', '101', '001', '000'], a: 0, mono: true, ex: '両方 1 なのはいちばん左だけ → 100' },
+    { t: 'choice', q: '今度は OR。どちらか 1 なら 1', big: '<span style="display:inline-block;text-align:right">100<br>OR 001</span>', opts: ['101', '100', '001', '000'], a: 0, mono: true, ex: '左と右がそれぞれ 1 → 101' },
+    { t: 'choice', q: 'もう1問 AND', big: '<span style="display:inline-block;text-align:right">111<br>AND 010</span>', opts: ['010', '111', '101', '000'], a: 0, mono: true, ex: 'AND 010 は「まん中だけ残す」はたらき → 010' },
+    { t: 'choice', q: 'OR してみよう', big: '<span style="display:inline-block;text-align:right">110<br>OR 011</span>', opts: ['111', '010', '110', '011'], a: 0, mono: true, ex: 'どの位置も、どちらかが 1 → 111' },
+    { t: 'choice', q: 'XOR は「ちがうとき 1」', big: '<span style="display:inline-block;text-align:right">101<br>XOR 111</span>', opts: ['010', '101', '111', '000'], a: 0, mono: true, ex: '左と右は 1 と 1 で同じ → 0、まん中は 0 と 1 でちがう → 1。答えは 010' }
   ]}
 ]},
 { title: '変数とデータ型', desc: 'ここから JavaScript を書いてみよう', color: 'var(--u4)', lessons: [
@@ -533,14 +518,21 @@ const UNITS = [
     { t: 'choice', q: '表示されるのは？', code: 'let x = 5;\nx = 8;\nconsole.log(x);', opts: ['8', '5', '13', 'エラー'], a: 0, ex: 'あとから入れた 8 で上書きされます。' },
     { t: 'order', q: '変数 age に 20 を入れよう', tokens: ['let', 'age', '=', '20', ';'], extra: ['==', 'log'] },
     { t: 'choice', q: '表示されるのは？', code: 'let a = 3;\nlet b = a + 2;\nconsole.log(b);', opts: ['5', '3', 'a + 2', '32'], a: 0 },
-    { t: 'input', q: '表示されるのは？', code: 'let n = 10;\nn = n + 1;\nconsole.log(n);', a: ['11'], ph: '表示される値', ex: '右側を先に計算：10 + 1 = 11 を n に入れ直します。' }
+    { t: 'input', q: '表示されるのは？', code: 'let n = 10;\nn = n + 1;\nconsole.log(n);', a: ['11'], ph: '表示される値', ex: '右側を先に計算：10 + 1 = 11 を n に入れ直します。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let name = "ゆき";\nconsole.log(name);', opts: ['ゆき', 'name', '"name"', 'エラー'], a: 0, ex: '変数 name の中身が表示されます。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let a = 1;\nlet b = 2;\na = b;\nconsole.log(a);', opts: ['2', '1', '3', 'b'], a: 0, ex: 'b の中身 2 を a に入れます。' },
+    { t: 'tip', title: 'const は中身を変えられない箱', body: '<pre class="code">const pi = 3.14;</pre><p><code>const</code> で作った箱は、あとから入れ直せません。変わらない値には const、変わる値には let を使います。</p>' },
+    { t: 'choice', q: 'このコードはどうなる？', code: 'const x = 1;\nx = 2;', opts: ['エラーになる', 'x が 2 になる', 'x は 1 のまま、何も起きない', 'x が 3 になる'], a: 0, ex: 'const の箱に入れ直そうとすると、エラーになります。' }
   ]},
   { id: 'u4l2', title: 'データ型', items: [
     { t: 'tip', title: '値には種類（型）がある', body: '<p><b>number</b>：数 <code>42</code> <code>3.14</code><br><b>string</b>：文字列 <code>"こんにちは"</code>（引用符でかこむ）<br><b>boolean</b>：<code>true</code> か <code>false</code></p><p><code>typeof</code> で型を調べられます。</p>' },
     { t: 'choice', q: '表示されるのは？', code: 'console.log(typeof "hello");', opts: ['string', 'number', 'boolean', 'hello'], a: 0, mono: true },
     { t: 'choice', q: '表示されるのは？', code: 'console.log(5 + 3);', opts: ['8', '53', '5 + 3', 'エラー'], a: 0, mono: true },
     { t: 'choice', q: '表示されるのは？', code: 'console.log("5" + "3");', opts: ['53', '8', 'エラー', '5 3'], a: 0, mono: true, ex: '文字列どうしの + は「つなげる」です。' },
-    { t: 'choice', q: '表示されるのは？', code: 'console.log("5" + 3);', opts: ['53', '8', 'エラー', 'NaN'], a: 0, mono: true, ex: 'JavaScript は数を文字に変えてつなげます。型がまざると思わぬ結果になるので注意！' }
+    { t: 'choice', q: '表示されるのは？', code: 'console.log("5" + 3);', opts: ['53', '8', 'エラー', 'NaN'], a: 0, mono: true, ex: 'JavaScript は数を文字に変えてつなげます。型がまざると思わぬ結果になるので注意！' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(typeof 42);', opts: ['number', 'string', 'boolean', '42'], a: 0, mono: true },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(typeof true);', opts: ['boolean', 'string', 'number', 'true'], a: 0, mono: true, ex: 'true と false は boolean（真偽値）です。' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(typeof "42");', opts: ['string', 'number', 'boolean', '42'], a: 0, mono: true, ex: '引用符でかこむと、中身が数字でも文字列（string）になります。' }
   ]},
   { id: 'u4l3', title: '計算してみよう', items: [
     { t: 'tip', title: '計算の記号', body: '<p><code>+</code> たす　<code>-</code> ひく　<code>*</code> かける　<code>/</code> わる<br><code>%</code> わり算の <b>あまり</b>　<code>**</code> べき乗（2 ** 3 = 2×2×2）</p>' },
@@ -548,7 +540,12 @@ const UNITS = [
     { t: 'input', q: '表示されるのは？', code: 'console.log(7 % 2);', a: ['1'], ph: '表示される値', ex: '7 ÷ 2 = 3 あまり 1' },
     { t: 'input', q: '表示されるのは？', code: 'console.log(2 ** 3);', a: ['8'], ph: '表示される値' },
     { t: 'order', q: 'x を 2 倍して y に入れよう', tokens: ['let', 'y', '=', 'x', '*', '2', ';'], alts: [['let', 'y', '=', '2', '*', 'x', ';']], extra: ['**', '%'] },
-    { t: 'choice', q: '偶数かどうか調べるのに便利な記号は？', opts: ['%', '**', '/', '='], a: 0, mono: true, ex: 'n % 2 が 0 なら偶数です。' }
+    { t: 'choice', q: '偶数かどうか調べるのに便利な記号は？', opts: ['%', '**', '/', '='], a: 0, mono: true, ex: 'n % 2 が 0 なら偶数です。' },
+    { t: 'input', q: '表示されるのは？', code: 'console.log(10 - 4 * 2);', a: ['2'], ph: '表示される値', ex: '算数と同じで、かけ算が先。4 * 2 = 8、10 − 8 = 2' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log((10 - 4) * 2);', opts: ['12', '2', '16', '8'], a: 0, mono: true, ex: 'かっこの中が先。6 * 2 = 12' },
+    { t: 'tip', title: '短く書く書き方', body: '<p><code>n += 3</code> は <code>n = n + 3</code> と同じ。</p><p><code>n++</code> は <code>n = n + 1</code>（1増やす）、<code>n--</code> は1減らす、という意味です。</p>' },
+    { t: 'input', q: '表示されるのは？', code: 'let n = 5;\nn += 3;\nconsole.log(n);', a: ['8'], ph: '表示される値', ex: 'n = n + 3 なので 5 + 3 = 8' },
+    { t: 'choice', q: '表示されるのは？', code: 'let c = 0;\nc++;\nc++;\nconsole.log(c);', opts: ['2', '1', '0', 'c++'], a: 0, mono: true, ex: '1増やすのを2回 → 2' }
   ]}
 ]},
 { title: '条件分岐', desc: 'もし〜なら、で動きを変える', color: 'var(--u5)', lessons: [
@@ -557,14 +554,29 @@ const UNITS = [
     { t: 'choice', q: '「等しいか」を比べる記号は？', opts: ['===', '=', '=>', '!=='], a: 0, mono: true, ex: '= は「入れる」。比べるときは ===' },
     { t: 'choice', q: '表示されるのは？', code: 'console.log(3 > 5);', opts: ['false', 'true', '3', 'エラー'], a: 0, mono: true },
     { t: 'choice', q: '表示されるのは？', code: 'let x = 7;\nif (x > 5) {\n  console.log("大きい");\n}\nconsole.log("おわり");', opts: ['大きい\nおわり', 'おわり', '大きい', '何も出ない'], a: 0 },
-    { t: 'choice', q: '表示されるのは？', code: 'let x = 3;\nif (x > 5) {\n  console.log("大きい");\n}\nconsole.log("おわり");', opts: ['おわり', '大きい\nおわり', '大きい', '何も出ない'], a: 0, ex: '3 > 5 は false なので { } の中はとばされます。' }
+    { t: 'choice', q: '表示されるのは？', code: 'let x = 3;\nif (x > 5) {\n  console.log("大きい");\n}\nconsole.log("おわり");', opts: ['おわり', '大きい\nおわり', '大きい', '何も出ない'], a: 0, ex: '3 > 5 は false なので { } の中はとばされます。' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(5 === 5);', opts: ['true', 'false', '5', 'エラー'], a: 0, mono: true },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(4 !== 4);', opts: ['false', 'true', '4', '0'], a: 0, mono: true, ex: '4 と 4 は等しいので、「等しくない」は false です。' },
+    { t: 'order', q: '「もし age が 20 以上なら」の1行目を作ろう', tokens: ['if', '(', 'age', '>=', '20', ')', '{'], extra: ['=>', '='] }
   ]},
   { id: 'u5l2', title: 'else と else if', items: [
     { t: 'tip', title: 'そうでなければ', body: '<pre class="code">if (temp >= 30) {\n  console.log("暑い");\n} else if (temp >= 20) {\n  console.log("ちょうどいい");\n} else {\n  console.log("寒い");\n}</pre><p>上から順に調べて、<b>最初に当てはまった1つだけ</b> 実行します。</p>' },
     { t: 'choice', q: 'temp が 25 のとき表示されるのは？', opts: ['ちょうどいい', '暑い', '寒い', '暑い\nちょうどいい'], a: 0 },
     { t: 'choice', q: 'temp が 30 のとき表示されるのは？', opts: ['暑い', '暑い\nちょうどいい', 'ちょうどいい', '寒い'], a: 0, ex: '最初の条件に当てはまったら、残りは調べません。' },
     { t: 'order', q: '「もし x が 0 なら」の1行目を作ろう', tokens: ['if', '(', 'x', '===', '0', ')', '{'], extra: ['=', 'else'] },
-    { t: 'choice', q: '表示されるのは？（&& は AND）', code: 'let score = 80;\nif (score >= 60 && score < 90) {\n  console.log("合格");\n} else {\n  console.log("がんばろう");\n}', opts: ['合格', 'がんばろう', '合格\nがんばろう', 'エラー'], a: 0, ex: '80 >= 60 も 80 < 90 も true。true AND true = true' }
+    { t: 'choice', q: 'temp が 10 のとき表示されるのは？', opts: ['寒い', 'ちょうどいい', '暑い', '何も出ない'], a: 0, ex: '30 以上でも 20 以上でもないので、else の「寒い」。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let n = 4;\nif (n % 2 === 0) {\n  console.log("偶数");\n} else {\n  console.log("奇数");\n}', opts: ['偶数', '奇数', '偶数\n奇数', '4'], a: 0, ex: '4 % 2 は 0（あまりなし）なので偶数。' },
+    { t: 'input', q: '表示されるのは？', code: 'let x = 15;\nif (x > 20) {\n  console.log("A");\n} else if (x > 10) {\n  console.log("B");\n} else {\n  console.log("C");\n}', a: ['B'], ph: '表示される文字', ex: '15 > 20 は false、15 > 10 は true なので B。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let score = 50;\nif (score >= 80) {\n  console.log("すごい");\n} else if (score >= 60) {\n  console.log("合格");\n}\nconsole.log("おわり");', opts: ['おわり', '合格\nおわり', 'すごい\nおわり', '何も出ない'], a: 0, ex: 'else がないので、どれにも当てはまらなければ { } の中は何もしません。' }
+  ]},
+  { id: 'u5l3', title: '&& と || と !', items: [
+    { t: 'tip', title: 'ユニット3の AND・OR・NOT', body: '<p>JavaScript では記号で書きます。</p><p><code>&amp;&amp;</code> = AND（両方 true のとき true）<br><code>||</code> = OR（どちらか true なら true）<br><code>!</code> = NOT（反対にする）</p>' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(true && false);', opts: ['false', 'true'], a: 0, two: true, mono: true, ex: 'AND は両方 true のときだけ true。' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(true || false);', opts: ['true', 'false'], a: 0, two: true, mono: true, ex: 'OR はどちらか true なら true。' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(!true);', opts: ['false', 'true'], a: 0, two: true, mono: true, ex: '! で反対になります。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let score = 80;\nif (score >= 60 && score < 90) {\n  console.log("合格");\n} else {\n  console.log("がんばろう");\n}', opts: ['合格', 'がんばろう', '合格\nがんばろう', 'エラー'], a: 0, ex: '80 >= 60 も 80 < 90 も true。true && true = true' },
+    { t: 'choice', q: '表示されるのは？', code: 'let age = 15;\nif (age < 6 || age >= 65) {\n  console.log("無料");\n} else {\n  console.log("有料");\n}', opts: ['有料', '無料', '無料\n有料', 'エラー'], a: 0, ex: '15 < 6 も 15 >= 65 も false。false || false = false なので else。' },
+    { t: 'order', q: '「雨でなければ」の1行目を作ろう（雨のとき rain は true）', tokens: ['if', '(', '!', 'rain', ')', '{'], extra: ['&&', 'not'] }
   ]}
 ]},
 { title: 'くりかえし', desc: '同じことを何度でも', color: 'var(--u6)', lessons: [
@@ -573,20 +585,34 @@ const UNITS = [
     { t: 'input', q: '★ は何回表示される？', code: 'for (let i = 0; i < 5; i++) {\n  console.log("★");\n}', a: ['5', '5回'], ph: '回数' },
     { t: 'choice', q: '表示されるのは？', code: 'for (let i = 1; i <= 3; i++) {\n  console.log(i);\n}', opts: ['1\n2\n3', '0\n1\n2', '1\n2', '0\n1\n2\n3'], a: 0, mono: true, ex: 'i = 1 から始めて、3 以下の間くりかえします。' },
     { t: 'input', q: '表示されるのは？', code: 'let total = 0;\nfor (let i = 0; i < 4; i++) {\n  total = total + i;\n}\nconsole.log(total);', a: ['6'], ph: '表示される値', ex: '0 + 1 + 2 + 3 = 6' },
-    { t: 'choice', q: '「2進数の位の重み」を表示するコード。出力は？', code: 'let w = 1;\nfor (let i = 0; i < 4; i++) {\n  console.log(w);\n  w = w * 2;\n}', opts: ['1\n2\n4\n8', '1\n2\n3\n4', '2\n4\n6\n8', '0\n1\n2\n3'], a: 0, mono: true, ex: 'Unit 1 で学んだ重み 1, 2, 4, 8 が出てきます。' }
+    { t: 'choice', q: '「2進数の位の重み」を表示するコード。出力は？', code: 'let w = 1;\nfor (let i = 0; i < 4; i++) {\n  console.log(w);\n  w = w * 2;\n}', opts: ['1\n2\n4\n8', '1\n2\n3\n4', '2\n4\n6\n8', '0\n1\n2\n3'], a: 0, mono: true, ex: 'Unit 1 のランプの点数（重み）1, 2, 4, 8 が出てきます。' },
+    { t: 'choice', q: '表示されるのは？', code: 'for (let i = 0; i < 3; i++) {\n  console.log(i);\n}', opts: ['0\n1\n2', '1\n2\n3', '0\n1\n2\n3', '3'], a: 0, mono: true, ex: 'i は 0 から始まり、3 になったところで終わります。' },
+    { t: 'input', q: 'x は何回表示される？', code: 'for (let i = 10; i > 7; i--) {\n  console.log("x");\n}', a: ['3', '3回'], ph: '回数', ex: 'i-- は1減らす。i が 10, 9, 8 の3回です。' },
+    { t: 'choice', q: '表示されるのは？', code: 'for (let i = 0; i < 6; i += 2) {\n  console.log(i);\n}', opts: ['0\n2\n4', '0\n2\n4\n6', '2\n4\n6', '0\n1\n2'], a: 0, mono: true, ex: 'i += 2 で2ずつ増えます。6 < 6 は false なので 6 は出ません。' },
+    { t: 'input', q: '表示されるのは？', code: 'let s = "";\nfor (let i = 0; i < 3; i++) {\n  s = s + "ab";\n}\nconsole.log(s);', a: ['ababab'], ph: '表示される文字', ex: '文字列の + はつなげる。"ab" を3回つなげます。' },
+    { t: 'order', q: 'i を 0 から 4 まで くりかえす1行目を作ろう', tokens: ['for', '(', 'let', 'i', '=', '0', ';', 'i', '<', '5', ';', 'i++', ')', '{'], extra: ['i--', '4'] }
   ]},
   { id: 'u6l2', title: 'while 文', items: [
     { t: 'tip', title: '条件が true の間くりかえす', body: '<pre class="code">let n = 3;\nwhile (n > 0) {\n  console.log(n);\n  n = n - 1;\n}</pre><p>条件がいつまでも false にならないと、終わらない <b>無限ループ</b> になります。</p>' },
     { t: 'choice', q: '上のコードの表示は？', code: 'let n = 3;\nwhile (n > 0) {\n  console.log(n);\n  n = n - 1;\n}', opts: ['3\n2\n1', '3\n2\n1\n0', '1\n2\n3', '終わらない'], a: 0, mono: true },
     { t: 'choice', q: 'このコードはどうなる？', code: 'let n = 5;\nwhile (n > 0) {\n  console.log(n);\n}', opts: ['無限ループ', '5 が1回だけ', '5 4 3 2 1', 'エラー'], a: 0, ex: 'n が減らないので、ずっと n > 0 が true のまま。' },
-    { t: 'input', q: '表示されるのは？', code: 'let n = 1;\nwhile (n < 100) {\n  n = n * 2;\n}\nconsole.log(n);', a: ['128'], ph: '表示される値', ex: '1 → 2 → 4 → … → 64 → 128。128 < 100 は false で終了。' }
+    { t: 'input', q: '表示されるのは？', code: 'let n = 1;\nwhile (n < 100) {\n  n = n * 2;\n}\nconsole.log(n);', a: ['128'], ph: '表示される値', ex: '1 → 2 → 4 → … → 64 → 128。128 < 100 は false で終了。' },
+    { t: 'input', q: '表示されるのは？', code: 'let n = 0;\nwhile (n < 3) {\n  n = n + 1;\n}\nconsole.log(n);', a: ['3'], ph: '表示される値', ex: '0 → 1 → 2 → 3。3 < 3 は false で終わります。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let n = 10;\nwhile (n < 5) {\n  console.log(n);\n}\nconsole.log("おわり");', opts: ['おわり', '10\nおわり', '無限ループ', 'エラー'], a: 0, ex: '最初から 10 < 5 が false なので、{ } の中は一度も実行されません。' },
+    { t: 'input', q: '表示されるのは？', code: 'let n = 16;\nlet count = 0;\nwhile (n > 1) {\n  n = n / 2;\n  count++;\n}\nconsole.log(count);', a: ['4'], ph: '表示される値', ex: '16 → 8 → 4 → 2 → 1 と4回半分にしました。16 は 2 を4回かけた数（10000）です。' },
+    { t: 'choice', q: '「5回くりかえす」のように回数が決まっているときに向いているのは？', opts: ['for', 'while'], a: 0, two: true, ex: '回数が決まっているなら for、「〜の間ずっと」なら while が書きやすいです。' }
   ]},
   { id: 'u6l3', title: '配列', items: [
     { t: 'tip', title: 'たくさんの値をまとめる', body: '<pre class="code">let fruits = ["りんご", "みかん", "ぶどう"];\nconsole.log(fruits[0]); // りんご\nconsole.log(fruits.length); // 3</pre><p>番号（インデックス）は <b>0 から</b> 数えます。</p>' },
     { t: 'choice', q: 'fruits[1] は？', opts: ['みかん', 'りんご', 'ぶどう', 'エラー'], a: 0 },
     { t: 'input', q: '表示されるのは？', code: 'let nums = [3, 1, 4, 1, 5];\nconsole.log(nums.length);', a: ['5'], ph: '表示される値' },
     { t: 'input', q: '表示されるのは？', code: 'let nums = [3, 5, 2];\nlet total = 0;\nfor (const n of nums) {\n  total = total + n;\n}\nconsole.log(total);', a: ['10'], ph: '表示される値', ex: 'for...of は配列の中身を1つずつ取り出します。3 + 5 + 2 = 10' },
-    { t: 'choice', q: '表示されるのは？', code: 'let nums = [2, 4, 6];\nconsole.log(nums[3]);', opts: ['undefined', '6', 'エラー', '0'], a: 0, mono: true, ex: '番号 3 は4番目。中身がないので undefined（未定義）になります。' }
+    { t: 'choice', q: '表示されるのは？', code: 'let nums = [2, 4, 6];\nconsole.log(nums[3]);', opts: ['undefined', '6', 'エラー', '0'], a: 0, mono: true, ex: '番号 3 は4番目。中身がないので undefined（未定義）になります。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let a = [5, 6, 7];\na[0] = 9;\nconsole.log(a[0]);', opts: ['9', '5', '6', 'エラー'], a: 0, mono: true, ex: '番号を指定して中身を入れかえられます。' },
+    { t: 'input', q: '表示されるのは？（最後の値）', code: 'let a = [4, 8, 15];\nconsole.log(a[a.length - 1]);', a: ['15'], ph: '表示される値', ex: 'length は 3。3 − 1 = 2 番が最後です。' },
+    { t: 'tip', title: 'push で後ろに足す', body: '<pre class="code">let a = ["赤", "青"];\na.push("黄");\n// a は ["赤", "青", "黄"]</pre>' },
+    { t: 'choice', q: '表示されるのは？', code: 'let a = ["赤", "青"];\na.push("黄");\nconsole.log(a.length);', opts: ['3', '2', '黄', '4'], a: 0, mono: true },
+    { t: 'choice', q: '表示されるのは？', code: 'let nums = [3, 8, 2];\nlet max = 0;\nfor (const n of nums) {\n  if (n > max) {\n    max = n;\n  }\n}\nconsole.log(max);', opts: ['8', '3', '2', '13'], a: 0, mono: true, ex: 'いちばん大きい数を探すプログラム。大きい数が来るたびに max を入れかえます。' }
   ]}
 ]},
 { title: '関数', desc: '処理に名前をつけて使い回す', color: 'var(--u7)', lessons: [
@@ -595,14 +621,88 @@ const UNITS = [
     { t: 'choice', q: '関数を作るときに書くことばは？', opts: ['function', 'func', 'def', 'make'], a: 0, mono: true },
     { t: 'choice', q: '表示されるのは？', code: 'function greet() {\n  console.log("やあ");\n}\ngreet();\ngreet();', opts: ['やあ\nやあ', 'やあ', '何も出ない', 'greet'], a: 0, ex: '呼び出した回数だけ実行されます。' },
     { t: 'input', q: '表示されるのは？', code: 'function add(a, b) {\n  return a + b;\n}\nconsole.log(add(2, 3));', a: ['5'], ph: '表示される値' },
-    { t: 'order', q: '関数 square の1行目を作ろう', tokens: ['function', 'square', '(', 'x', ')', '{'], extra: ['return', '='] }
+    { t: 'order', q: '関数 square の1行目を作ろう', tokens: ['function', 'square', '(', 'x', ')', '{'], extra: ['return', '='] },
+    { t: 'choice', q: '表示されるのは？', code: 'function hello(name) {\n  console.log("こんにちは " + name);\n}\nhello("ゆき");', opts: ['こんにちは ゆき', 'こんにちは name', 'ゆき', 'エラー'], a: 0, ex: '"ゆき" が name に入って呼び出されます。' },
+    { t: 'choice', q: '表示されるのは？', code: 'function show() {\n  console.log("A");\n}\nconsole.log("B");', opts: ['B', 'A\nB', 'A', '何も出ない'], a: 0, ex: '関数は作っただけでは動きません。show() と呼び出したときに動きます。' }
+  ]},
+  { id: 'u7l3', title: 'return を使いこなす', items: [
+    { t: 'tip', title: '表示する と 返す はちがう', body: '<p><code>console.log</code> は画面に <b>表示する</b> だけ。</p><p><code>return</code> は結果を呼び出した場所に <b>返す</b>。返ってきた値は、変数に入れたり計算に使ったりできます。</p><pre class="code">function triple(x) {\n  return x * 3;\n}\nlet y = triple(2);\n// y は 6</pre>' },
+    { t: 'input', q: '表示されるのは？', code: 'function triple(x) {\n  return x * 3;\n}\nconsole.log(triple(4));', a: ['12'], ph: '表示される値' },
+    { t: 'input', q: '表示されるのは？', code: 'function area(w, h) {\n  return w * h;\n}\nlet a = area(3, 4);\nconsole.log(a + 1);', a: ['13'], ph: '表示される値', ex: 'area(3, 4) は 12 を返す。12 + 1 = 13' },
+    { t: 'choice', q: '表示されるのは？', code: 'function f(x) {\n  return x + 1;\n}\nconsole.log(f(f(1)));', opts: ['3', '2', '1', 'エラー'], a: 0, mono: true, ex: '内側の f(1) が 2、外側の f(2) が 3。' },
+    { t: 'choice', q: '表示されるのは？', code: 'function f() {\n  return 1;\n  console.log("ここ");\n}\nconsole.log(f());', opts: ['1', 'ここ\n1', 'ここ', 'undefined'], a: 0, ex: 'return したら、関数はそこで終わり。下の行は実行されません。' },
+    { t: 'choice', q: '表示されるのは？', code: 'function f() {\n  console.log("A");\n}\nconsole.log(f());', opts: ['A\nundefined', 'A', 'undefined', 'エラー'], a: 0, ex: 'f() の中で A を表示。return がないので、返ってくる値は undefined（なし）です。' },
+    { t: 'order', q: '関数 square の中身：x を2回かけて返そう', tokens: ['return', 'x', '*', 'x', ';'], extra: ['console.log', '**'] }
   ]},
   { id: 'u7l2', title: '総まとめ', items: [
     { t: 'tip', title: 'ここまでの全部を使おう', body: '<p>2進数、論理、変数、条件、くりかえし、関数。JavaScript では <code>0b</code> をつけると2進数をそのまま書けます。</p>' },
     { t: 'choice', q: '表示されるのは？', code: 'console.log(0b101);', opts: ['5', '101', '0b101', 'エラー'], a: 0, mono: true, ex: '0b101 = 4 + 1 = 5' },
     { t: 'input', q: '表示されるのは？', code: 'let n = 6;\nconsole.log(n.toString(2));', a: ['110', '"110"'], ph: '表示される値', ex: 'toString(2) で2進数の文字列に変換。6 = 4 + 2 → 110' },
     { t: 'choice', q: '表示されるのは？', code: 'for (let i = 1; i <= 5; i++) {\n  if (i % 2 === 0) {\n    console.log(i);\n  }\n}', opts: ['2\n4', '1\n3\n5', '1\n2\n3\n4\n5', '0\n2\n4'], a: 0, mono: true },
-    { t: 'choice', q: '表示されるのは？', code: 'function check(n) {\n  if (n % 2 === 0) {\n    return "偶数";\n  } else {\n    return "奇数";\n  }\n}\nconsole.log(check(7));', opts: ['奇数', '偶数', '7', 'undefined'], a: 0 }
+    { t: 'choice', q: '表示されるのは？', code: 'function check(n) {\n  if (n % 2 === 0) {\n    return "偶数";\n  } else {\n    return "奇数";\n  }\n}\nconsole.log(check(7));', opts: ['奇数', '偶数', '7', 'undefined'], a: 0 },
+    { t: 'choice', q: '表示されるのは？', code: 'let n = 13;\nconsole.log(n % 2);', opts: ['1', '0', '6', '6.5'], a: 0, mono: true, ex: '13 ÷ 2 = 6 あまり 1。2進数のいちばん右のランプと同じです。' },
+    { t: 'input', q: '表示されるのは？', code: 'function sum(arr) {\n  let t = 0;\n  for (const x of arr) {\n    t += x;\n  }\n  return t;\n}\nconsole.log(sum([1, 2, 3, 4]));', a: ['10'], ph: '表示される値', ex: '配列の中身を全部足して返す関数。1 + 2 + 3 + 4 = 10' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log(0b1111 + 1);', opts: ['16', '1112', '15', '10000'], a: 0, mono: true, ex: '0b1111 = 15。15 + 1 = 16' },
+    { t: 'choice', q: '表示されるのは？', code: 'let bits = ["1", "0", "1", "1"];\nlet c = 0;\nfor (const b of bits) {\n  if (b === "1") {\n    c++;\n  }\n}\nconsole.log(c);', opts: ['3', '4', '1', '2'], a: 0, mono: true, ex: '"1" の数を数えるプログラム。ついているランプは3つです。' },
+    { t: 'choice', q: '表示されるのは？', code: 'let s = "";\nlet n = 5;\nwhile (n > 0) {\n  s = (n % 2) + s;\n  n = Math.floor(n / 2);\n}\nconsole.log(s);', opts: ['101', '5', '110', '10'], a: 0, mono: true, ex: 'ふだんの数を2進数に直すプログラム（Math.floor は小数を切り捨て）。5 = 4 + 1 → 101' },
+    { t: 'choice', q: '表示されるのは？', code: 'console.log((255).toString(16));', opts: ['ff', '255', '16', 'f'], a: 0, mono: true, ex: 'toString(16) で16進数に。255 は FF です（小文字で表示されます）。' }
+  ]}
+]},
+{ id: 'net', title: 'IPアドレスとサブネット', desc: 'ネットの住所も ランプ（2進数）と AND でできている', color: 'var(--u8)', lessons: [
+  { id: 'n1', title: 'IPアドレスってなに？', items: [
+    { t: 'tip', title: 'ネットの住所', body: '<p>インターネットにつながる機器には、それぞれ <b>IPアドレス</b> という住所がついています。データはこの住所をたよりに届きます。</p><p>よく使われる <b>IPv4</b> は、0〜255 の数字を <b>4つ</b>、点で区切って書きます。</p><pre class="code">192.168.1.10</pre>' },
+    { t: 'choice', q: 'IPアドレスの役割は？', opts: ['ネット上の住所', 'パスワード', '電話番号', '画面の明るさ'], a: 0, ex: 'データの届け先を決める「住所」です。' },
+    { t: 'choice', q: 'IPv4 は、数字をいくつ点で区切って書く？', opts: ['4つ', '3つ', '8つ', '2つ'], a: 0, ex: '192 . 168 . 1 . 10 の4つです。' },
+    { t: 'tip', title: '0〜255 に見覚えは？', body: '<p>ユニット2で、ランプ8個（1バイト）を全部つけると <b>255</b> になりましたね。</p><p>IPv4 は 1バイトの数を4つ並べたもの。区切りの1つ1つを <b>オクテット</b>（8つ組）と呼びます。</p>' },
+    { t: 'choice', q: 'IPv4 アドレスとして正しいのはどれ？', opts: ['192.168.1.10', '192.168.1.256', '192.168.1', '10.0.0.0.1'], a: 0, mono: true, ex: '数字は4つ、どれも 0〜255。256 はランプ8個では作れません。' },
+    { t: 'choice', q: 'IPv4 全体は、ランプ（ビット）何個分？', opts: ['32個', '8個', '4個', '255個'], a: 0, ex: '8個 × 4つ = 32個（32ビット）です。' },
+    { t: 'choice', q: 'IPv4 で作れるアドレスはおよそいくつ？', opts: ['約43億', '約1000', '約100万', '無限'], a: 0, ex: 'ランプ32個のつけ方は約43億通り。足りなくなってきたので、もっと長い IPv6 も使われています。' }
+  ]},
+  { id: 'n2', title: 'IPアドレスを2進数で', items: [
+    { t: 'tip', title: 'オクテットをランプ8個で', body: '<p>コンピュータの中では、IPアドレスもランプ（2進数）です。点数は右から 1, 2, 4, 8, 16, 32, 64, 128。</p>' + diag('11000000') + '<p><code>192</code> = 128 + 64 → <b>11000000</b></p>' },
+    { t: 'bits', q: 'ランプをつけて 192 を作ろう', n: 8, target: 192, showSum: true, ex: '128 + 64 = 192' },
+    { t: 'bits', q: 'ランプをつけて 168 を作ろう', n: 8, target: 168, showSum: true, ex: '128 + 32 + 8 = 168。大きい点数から順に使うのがコツ。' },
+    ctx => readQ(ctx, 8, 0, 0, [192, 168, 10, 1, 128, 224, 240, 100]),
+    ctx => readQ(ctx, 8, 0, 0, [192, 168, 10, 1, 128, 224, 240, 100]),
+    { t: 'bits', q: 'ランプをつけて 10 を作ろう', n: 8, target: 10, showSum: true, ex: '8 + 2 = 10。左の大きい点数は使いません。' },
+    { t: 'choice', q: '255 をランプ8個で書くと？', opts: ['11111111', '10000000', '00000000', '11110000'], a: 0, mono: true, ex: '全部つけると 255 でした。' }
+  ]},
+  { id: 'n3', title: 'ネットワーク部とホスト部', items: [
+    { t: 'tip', title: '「町」と「番地」', body: '<p>IPアドレスは2つに分かれます。</p><p><b>ネットワーク部</b>：どのネットワーク（町）か<br><b>ホスト部</b>：その中のどの機器（番地）か</p><pre class="code">192.168.1.10/24</pre><p><code>/24</code> は「前から <b>24ビット</b> がネットワーク部」という意味。8ビットずつなので、前の <b>3つ</b> が町です。</p>' },
+    { t: 'choice', q: '192.168.1.10/24 のネットワーク部は？', opts: ['192.168.1', '192.168', '10', '192.168.1.10'], a: 0, mono: true, ex: '/24 = 前の3つです。' },
+    { t: 'choice', q: '/24 のとき、ホスト部は何ビット？', opts: ['8ビット', '24ビット', '16ビット', '32ビット'], a: 0, ex: '全体 32ビット − ネットワーク部 24ビット = 8ビット' },
+    { t: 'tip', title: '同じ町なら直接話せる', body: '<p>ネットワーク部が同じ機器どうしは、同じネットワークの仲間。ルーターを通さずに直接やりとりできます。</p><p>ネットワーク部がちがう相手には、<b>ルーター</b> が中継して届けます。</p>' },
+    { t: 'choice', q: '192.168.1.10/24 と同じネットワークにいるのは？', opts: ['192.168.1.200', '192.168.2.10', '10.168.1.10', '192.169.1.10'], a: 0, mono: true, ex: '前の3つ（192.168.1）が同じなら同じネットワーク。' },
+    { t: 'choice', q: '172.16.5.4/16 のネットワーク部は？', opts: ['172.16', '172.16.5', '172', '5.4'], a: 0, mono: true, ex: '/16 = 8ビット × 2 = 前の2つです。' },
+    { t: 'choice', q: '/16 のとき、ホスト部は何ビット？', opts: ['16ビット', '8ビット', '24ビット', '32ビット'], a: 0, ex: '32 − 16 = 16ビット' },
+    { t: 'choice', q: '10.0.0.1/8 と同じネットワークにいるのは？', opts: ['10.200.3.4', '11.0.0.1', '192.168.0.1', '100.0.0.1'], a: 0, mono: true, ex: '/8 は前の1つだけが町。10 で始まれば同じネットワークです。' }
+  ]},
+  { id: 'n4', title: 'サブネットマスク', items: [
+    { t: 'tip', title: '1 と 0 の「型紙」', body: '<p><b>サブネットマスク</b> は、ネットワーク部のランプを全部つけ（1）、ホスト部を全部消した（0）32ビットの数です。</p><p>/24 なら 1 が24個、0 が8個</p><pre class="code">11111111.11111111.\n11111111.00000000\n= 255.255.255.0</pre>' },
+    { t: 'choice', q: '/24 のサブネットマスクは？', opts: ['255.255.255.0', '255.255.0.0', '255.255.255.255', '0.0.0.255'], a: 0, mono: true, ex: '全部ついた 255 が3つ、全部消えた 0 が1つ。' },
+    { t: 'choice', q: '/16 のサブネットマスクは？', opts: ['255.255.0.0', '255.255.255.0', '255.0.0.0', '16.16.16.16'], a: 0, mono: true, ex: '1 が16個 = 255 が2つ' },
+    { t: 'choice', q: '/8 のサブネットマスクは？', opts: ['255.0.0.0', '255.255.0.0', '8.8.8.8', '0.0.0.255'], a: 0, mono: true, ex: '1 が8個 = 255 が1つ' },
+    { t: 'tip', title: '8の倍数でないとき', body: '<p>/26 は 24 + 2。前の3つは 255 で、<b>4つ目のオクテットだけ</b> 左から2個のランプがつきます。</p>' + diag('11000000') + '<p>128 + 64 = <b>192</b> → マスクは 255.255.255.192</p>' },
+    { t: 'bits', q: '/26 のマスクの4つ目を作ろう（左から2個つける）', n: 8, target: 192, showSum: true, ex: '11000000 = 128 + 64 = 192' },
+    { t: 'bits', q: '/25 のマスクの4つ目を作ろう（左から1個つける）', n: 8, target: 128, showSum: true, ex: '10000000 = 128。マスクは 255.255.255.128' },
+    { t: 'choice', q: 'マスク 255.255.255.128 は / いくつ？', opts: ['/25', '/24', '/26', '/128'], a: 0, mono: true, ex: '255 が3つで 24個、128 = 10000000 で 1個。合わせて 25個。' },
+    { t: 'tip', title: 'AND の出番', body: '<p>IPアドレスとマスクを、縦にそろえて <b>AND</b> します（ユニット3と同じ）。マスクが 0 のところは必ず 0 になるので、ホスト部が消えて <b>町の名前（ネットワークアドレス）</b> が残ります。</p><p>192.168.1.150/26 の4つ目だけ計算すると</p><pre class="code">    150  10010110\nAND 192  11000000\n         --------\n         10000000 = 128</pre>' },
+    { t: 'choice', q: '縦にそろえて AND すると？', big: '<span class="vcalc">10010110<br>AND 11000000</span>', opts: ['10000000', '11000000', '10010110', '01010110'], a: 0, mono: true, ex: '両方 1 なのはいちばん左だけ → 10000000（= 128）' },
+    { t: 'choice', q: '192.168.1.150/26 のネットワークアドレスは？', opts: ['192.168.1.128', '192.168.1.150', '192.168.1.192', '192.168.1.0'], a: 0, mono: true, ex: '4つ目を AND すると 128。前の3つはそのままです。' },
+    ctx => { const x = uniqInt(ctx, 1, 254), net = x & 192; const ds = [...new Set([x, 192, net === 0 ? 64 : 0, (net + 64) % 256, x & 128].filter(v => v !== net))]; for (const v of [0, 64, 128, 192]) if (ds.length < 3 && v !== net && !ds.includes(v)) ds.push(v); ds.length = 3;
+      return { t: 'choice', q: `192.168.1.${x} /26 のネットワークアドレス、4つ目は？（左2個のランプだけ残す）`, big: diagW8(bin(x, 8)), opts: [String(net), ...ds.map(String)], a: 0, ex: `${bin(x, 8)} AND 11000000 = ${bin(net, 8)} → <b>${net}</b>（左2個のランプだけ残す）` }; }
+  ]},
+  { id: 'n5', title: 'つなげられる台数', items: [
+    { t: 'tip', title: 'ホスト部で台数が決まる', body: '<p>ホスト部のランプの数で、番地の数が決まります。ランプ2個なら4通り、3個なら8通り（ユニット1と同じ）。</p><p>ただし2つは機器に使えません。</p><p>ホスト部が <b>全部 0</b>：ネットワークアドレス（町の名前）<br>ホスト部が <b>全部 1</b>：ブロードキャストアドレス（町の全員あて）</p>' },
+    { t: 'choice', q: 'ホスト部が2ビットなら、番地は何通り？', opts: ['4通り', '2通り', '3通り', '8通り'], a: 0, ex: 'ランプ2つのつけ方は 00・01・10・11 の4通り。' },
+    { t: 'choice', q: 'そのうち、機器に使えるのは何台？', opts: ['2台', '4台', '3台', '0台'], a: 0, ex: '全部 0 と全部 1 を除いて 4 − 2 = 2台。' },
+    { t: 'choice', q: '/24 のネットワークに機器は何台つなげる？', opts: ['254台', '256台', '255台', '24台'], a: 0, ex: 'ホスト部 8ビット → 256通り − 2 = 254台' },
+    { t: 'choice', q: '192.168.1.0/24 のブロードキャストアドレスは？', opts: ['192.168.1.255', '192.168.1.0', '192.168.1.254', '255.255.255.255'], a: 0, mono: true, ex: 'ホスト部を全部 1（11111111 = 255）にしたもの。' },
+    { t: 'choice', q: '192.168.1.0/24 で、機器に使えない番地は？', opts: ['.0 と .255', '.1 と .254', '.100', 'ない'], a: 0, mono: true, ex: '.0 は町の名前、.255 は全員あて。' },
+    ctx => { const n = uniqInt(ctx, 26, 30), h = 32 - n, ok = 2 ** h - 2;
+      return { t: 'choice', q: `/${n} のネットワークに機器は何台つなげる？`, opts: [ok, 2 ** h, 2 ** h - 1, 2 ** (h - 1) - 2].map(v => v + '台'), a: 0, ex: `ホスト部 ${h}ビット → ${2 ** h}通り − 2 = ${ok}台` }; },
+    { t: 'choice', q: '30台つなぎたい。いちばん小さく区切れるのは？', opts: ['/27', '/28', '/24', '/30'], a: 0, mono: true, ex: '/27 はホスト部 5ビット → 32 − 2 = 30台でぴったり。/28 は 14台しかつなげません。' },
+    { t: 'choice', q: '10台つなぎたい。いちばん小さく区切れるのは？', opts: ['/28', '/29', '/30', '/24'], a: 0, mono: true, ex: '/28 はホスト部 4ビット → 16 − 2 = 14台。/29 だと 6台で足りません。' }
   ]}
 ]}
 ];
@@ -789,7 +889,7 @@ function renderHome() {
       ${mascot(54, 'happy')}
       <div><h3>今日の目標 ${Math.min(tx, S.goal)} / ${S.goal} XP</h3>
         <div class="meter"><i style="width:${Math.min(100, tx / S.goal * 100)}%"></i></div>
-        <p>${tx >= S.goal ? '今日の目標クリア！ この調子。' : `あと ${S.goal - tx} XP。1レッスン 3〜5分です。`}　全 ${LESSONS.length} レッスン中 ${doneCount} クリア</p></div>
+        <p>${tx >= S.goal ? '今日の目標クリア！ この調子。' : `あと ${S.goal - tx} XP。1レッスン 3〜10分です。`}　全 ${LESSONS.length} レッスン中 ${doneCount} クリア</p></div>
     </div>
     <div class="tools">
       <button class="tool" data-act="review" style="color:var(--u4)">${S.review.length ? `<span class="badge">${S.review.length}</span>` : ''}${I.review}<span style="color:var(--ink)">苦手復習</span></button>
@@ -953,7 +1053,7 @@ function renderQuestion(q) {
   } else if (q.t === 'bits') {
     const upd = () => {
       const v = cur.bits.reduce((a, b, i) => a + b * 2 ** (q.n - 1 - i), 0);
-      $('#bitsum').innerHTML = q.showSum ? `2進数 <b>${cur.bits.join('')}</b>　＝　10進数 <b>${v}</b>` : `2進数 <b>${cur.bits.join('')}</b>`;
+      $('#bitsum').innerHTML = q.showSum ? `2進数 <b>${cur.bits.join('')}</b>　＝　ふだんの数 <b>${v}</b>` : `2進数 <b>${cur.bits.join('')}</b>`;
       setReady(cur.bits.some(b => b));
     };
     app.querySelectorAll('.bit').forEach(b => b.onclick = () => {
@@ -1041,7 +1141,8 @@ function finishSession() {
   let xp;
   if (L.mode === 'lesson') {
     const first = !S.done[L.lesson.id];
-    xp = (first ? 10 : 5) + (L.mistakes === 0 ? 5 : 0);
+    const nq = L.lesson.items.filter(it => typeof it === 'function' || it.t !== 'tip').length;
+    xp = (first ? 5 + nq : 2 + Math.ceil(nq / 2)) + (L.mistakes === 0 ? 5 : 0);
     S.done[L.lesson.id] = Math.max(S.done[L.lesson.id] || 0, acc);
     award('first');
     if (L.mistakes === 0) award('perfect');
@@ -1101,7 +1202,7 @@ function playTA() {
     <p style="color:var(--muted);font-size:13px;text-align:center;margin-top:10px">Enter で答え合わせ。まちがえても次へ進みます。</p>
     <div style="margin-top:8px"><button class="btn" id="tsend">答える</button></div>
   </div>`;
-  const newQ = () => { const w = TA.score < 5 ? 4 : TA.score < 10 ? 5 : TA.score < 15 ? 6 : 8; TA.n = R(1, 2 ** w - 1); $('#tq').textContent = bin(TA.n, w); $('#tans').value = ''; $('#tans').focus(); };
+  const newQ = () => { const w = TA.score < 5 ? 3 : TA.score < 10 ? 4 : TA.score < 15 ? 5 : 6; TA.n = R(1, 2 ** w - 1); $('#tq').textContent = bin(TA.n, w); $('#tans').value = ''; $('#tans').focus(); };
   const send = () => {
     const f = $('#tans'); if (!f.value.trim()) return;
     const ok = norm(f.value) === String(TA.n);
