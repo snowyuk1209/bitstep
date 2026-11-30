@@ -826,25 +826,26 @@ const HAPTIC = {
   big:  { v: [30, 40, 30, 40, 30, 40, 120], n: 5 }
 };
 const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
-let hapLabel = null;
 function iosTick() {
+  // a fresh hidden <input switch> each time; clicking its label makes Safari (iOS 18+) play the system haptic
   try {
-    if (!hapLabel) {
-      hapLabel = document.createElement('label');
-      hapLabel.setAttribute('aria-hidden', 'true');
-      hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-      const inp = document.createElement('input');
-      inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
-      hapLabel.appendChild(inp); document.body.appendChild(hapLabel);
-    }
-    hapLabel.click();
+    const label = document.createElement('label');
+    label.ariaHidden = 'true';
+    label.style.display = 'none';
+    const inp = document.createElement('input');
+    inp.type = 'checkbox'; inp.setAttribute('switch', '');
+    label.appendChild(inp);
+    document.head.appendChild(label);
+    label.click();
+    document.head.removeChild(label);
   } catch (e) {}
 }
 function buzz(kind) {
   if (!S.haptic) return;
   const h = HAPTIC[kind] || HAPTIC.tap;
   if (canVibrate) { try { navigator.vibrate(h.v); } catch (e) {} return; }
-  for (let i = 0; i < h.n; i++) setTimeout(iosTick, i * 90);
+  iosTick();                                   // first tick right away, inside the tap
+  for (let i = 1; i < h.n; i++) setTimeout(iosTick, i * 110);
 }
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('.opt, .bit, .tok, .node, .card, [data-goal]');
