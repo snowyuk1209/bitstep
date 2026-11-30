@@ -789,7 +789,7 @@ const GACHA_COST = 30;
    state
    ========================================================= */
 const KEY = 'bitstep.v1';
-const DEFAULT = { done: {}, xp: 0, streak: 0, lastDay: null, day: null, dayXp: 0, goal: 30, sound: true, review: [], badges: {}, reviewWins: 0, taBest: 0, coins: 0, cards: {}, freeDay: null, firstClearDay: null };
+const DEFAULT = { done: {}, xp: 0, streak: 0, lastDay: null, day: null, dayXp: 0, goal: 30, sound: true, haptic: true, review: [], badges: {}, reviewWins: 0, taBest: 0, coins: 0, cards: {}, freeDay: null, firstClearDay: null };
 let S = DEFAULT;
 try { S = Object.assign({}, DEFAULT, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = { ...DEFAULT }; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -817,8 +817,43 @@ function removeReview(q) { const k = qKey(q); S.review = S.review.filter(r => r.
 /* =========================================================
    sound + toast
    ========================================================= */
+/* haptics: Android = Vibration API, iOS 18+ Safari = hidden switch checkbox (taps the system haptic) */
+const HAPTIC = {
+  tap:  { v: 8, n: 1 },
+  ok:   { v: [18], n: 1 },
+  bad:  { v: [35, 60, 35], n: 2 },
+  win:  { v: [20, 50, 20, 50, 60], n: 3 },
+  big:  { v: [30, 40, 30, 40, 30, 40, 120], n: 5 }
+};
+const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+let hapLabel = null;
+function iosTick() {
+  try {
+    if (!hapLabel) {
+      hapLabel = document.createElement('label');
+      hapLabel.setAttribute('aria-hidden', 'true');
+      hapLabel.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+      const inp = document.createElement('input');
+      inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
+      hapLabel.appendChild(inp); document.body.appendChild(hapLabel);
+    }
+    hapLabel.click();
+  } catch (e) {}
+}
+function buzz(kind) {
+  if (!S.haptic) return;
+  const h = HAPTIC[kind] || HAPTIC.tap;
+  if (canVibrate) { try { navigator.vibrate(h.v); } catch (e) {} return; }
+  for (let i = 0; i < h.n; i++) setTimeout(iosTick, i * 90);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('.opt, .bit, .tok, .node, .card, [data-goal]');
+  if (t) buzz('tap');
+}, true);
+
 let ac;
 function beep(kind) {
+  buzz(kind);
   if (!S.sound) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -940,12 +975,14 @@ function openProfile() {
   const s = sheet(`<h3>きろく</h3>
     <div class="kv" style="margin-top:14px"><div><b>${st}</b><span>連続日数</span></div><div><b>${S.xp}</b><span>合計 XP</span></div><div><b>${S.taBest}</b><span>タイムアタック最高</span></div></div>
     <div class="badges">${BADGES.map(b => `<div class="bdg ${S.badges[b.id] ? 'got' : ''}"><div class="chip">${b.mark}</div><b>${b.title}</b>${b.desc}</div>`).join('')}</div>
-    <button class="btn ghost" data-snd style="margin-bottom:16px">効果音：${S.sound ? 'オン' : 'オフ'}</button>
+    <button class="btn ghost" data-snd style="margin-bottom:10px">効果音：${S.sound ? 'オン' : 'オフ'}</button>
+    <button class="btn ghost" data-hap style="margin-bottom:16px">触覚フィードバック（振動）：${S.haptic ? 'オン' : 'オフ'}</button>
     <p class="meta">1日の目標</p>
     <div class="row" style="margin-bottom:16px">${[20, 30, 50].map(g => `<button class="btn ${S.goal === g ? '' : 'ghost'}" data-goal="${g}">${g} XP</button>`).join('')}</div>
     <button class="btn ghost" data-x>とじる</button>`);
   s.querySelector('[data-x]').onclick = closeSheet;
   s.querySelector('[data-snd]').onclick = () => { S.sound = !S.sound; save(); renderHome(); openProfile(); };
+  s.querySelector('[data-hap]').onclick = () => { S.haptic = !S.haptic; save(); if (S.haptic) buzz('ok'); renderHome(); openProfile(); };
   s.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => { S.goal = +b.dataset.goal; save(); renderHome(); openProfile(); });
 }
 
@@ -1394,7 +1431,9 @@ function pull(free) {
 const CAP_COLORS = { 1: '#F3F6FA', 2: '#2F80ED', 3: '#E5484D', 4: 'rainbow' };
 const CALLOUT = { 2: 'チャンス！', 3: '激アツ！！', 4: '確定！！！' };
 
+const SFX_HAPTIC = { stop: 'ok', step2: 'ok', step3: 'win', step4: 'big', black: 'bad', up2: 'win', up3: 'big', up4: 'big', fake: 'bad', reveal3: 'win', reveal4: 'big' };
 function sfx(name) {
+  if (SFX_HAPTIC[name]) buzz(SFX_HAPTIC[name]);
   if (!S.sound) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
