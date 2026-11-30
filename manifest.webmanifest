@@ -1,7 +1,7 @@
 {
   "name": "ビットステップ",
   "short_name": "ビットステップ",
-  "description": "2進数からJavaScriptまで、1レッスン3〜5問で学べるプログラミング入門",
+  "description": "2進数からJavaScriptまで、1レッスン数分で学べるプログラミング入門",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
